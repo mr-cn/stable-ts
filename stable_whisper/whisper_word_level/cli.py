@@ -386,6 +386,10 @@ def _cli(cmd: str = None, _cache: Dict[str, Union[bool, dict]] = None):
                         help='whether to use mlx-whisper '
                              '(https://github.com/ml-explore/mlx-examples/tree/main/whisper); '
                              'note: some features may not be available')
+    parser.add_argument('--cpp_whisper', '-cw', action='store_true',
+                        help='whether to use pywhispercpp '
+                             '(https://github.com/abdeladim-s/pywhispercpp); '
+                             'note: some features may not be available')
 
     parser.add_argument('--persist', '-p', action='store_true',
                         help='Keep previous model loaded for the future sets of commands in the same CLI instance')
@@ -416,7 +420,7 @@ def _cli(cmd: str = None, _cache: Dict[str, Union[bool, dict]] = None):
             if '--model' not in args and '-m' not in args:
                 args.extend(['-m', _cache['model']['name']])
             model_type = _cache['model']['type']
-            type_arg = '--faster_whisper' in args or '-fw' in args or '--huggingface_whisper' in args or '-hw' in args or '--mlx_whisper' in args or '-mlx' in args
+            type_arg = '--faster_whisper' in args or '-fw' in args or '--huggingface_whisper' in args or '-hw' in args or '--mlx_whisper' in args or '-mlx' in args or '--cpp_whisper' in args or '-cw' in args
             if not type_arg:
                 if model_type == 'Faster-Whisper':
                     args.append('-fw')
@@ -424,6 +428,8 @@ def _cli(cmd: str = None, _cache: Dict[str, Union[bool, dict]] = None):
                     args.append('-hw')
                 elif model_type == 'MLX Whisper':
                     args.append('-mlx')
+                elif model_type == 'Whisper.cpp':
+                    args.append('-cw')
 
         _, invalid_args = parser.parse_known_args(args)
         if invalid_args:
@@ -440,10 +446,12 @@ def _cli(cmd: str = None, _cache: Dict[str, Union[bool, dict]] = None):
     is_faster_whisper = args.pop('faster_whisper')
     is_mlx_whisper = args.pop('mlx_whisper')
     is_hf_whisper = args.pop('huggingface_whisper')
+    is_cpp_whisper = args.pop('cpp_whisper')
     assert not (is_faster_whisper and is_hf_whisper), f'--huggingface_whisper cannot be used with --faster_whisper'
     assert not (is_faster_whisper and is_mlx_whisper), f'--mlx_whisper cannot be used with --faster_whisper'
     assert not (is_hf_whisper and is_mlx_whisper), f'--mlx_whisper cannot be used with --huggingface_whisper'
-    is_original_whisper = not (is_faster_whisper or is_hf_whisper or is_mlx_whisper)
+    assert not (is_cpp_whisper and (is_faster_whisper or is_hf_whisper or is_mlx_whisper)), f'--cpp_whisper cannot be used with other backends'
+    is_original_whisper = not (is_faster_whisper or is_hf_whisper or is_mlx_whisper or is_cpp_whisper)
     args['language'] = valid_language(args['language'])
     model_name: str = valid_model_name(args.pop("model"))
     model_dir: str = args.pop("model_dir")
@@ -494,6 +502,10 @@ def _cli(cmd: str = None, _cache: Dict[str, Union[bool, dict]] = None):
             model_type_name = 'MLX Whisper'
             from .mlx_whisper import load_mlx_whisper as load_model_func
             model_name_kwarg = dict(model_name=model_name)
+        elif is_cpp_whisper:
+            model_type_name = 'Whisper.cpp'
+            from .cpp_whisper import load_cpp_whisper as load_model_func
+            model_name_kwarg = dict(model=model_name)
         else:
             model_type_name = 'Hugging Face Whisper'
             from .hf_whisper import load_hf_whisper as load_model_func
