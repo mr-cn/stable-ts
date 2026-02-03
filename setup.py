@@ -41,6 +41,9 @@ setup(
         ],
         "mlx": [
             "mlx-whisper"
+        ],
+        "cpp": [
+            "pywhispercpp"
         ]
     },
     entry_points={
